@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090d18">
+<title>DICE LAB — прототип 0.1</title>
+<style>
+:root{color-scheme:dark;--bg:#090d18;--panel:#111a2b;--line:#263650;--cyan:#62e6e0;--muted:#9aabc2;--white:#edf5ff;--orange:#ffbd75}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#1b3450 0,transparent 55%),var(--bg);color:var(--white);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:980px;margin:auto;padding:20px 14px 40px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
+.brand{font-size:23px;font-weight:800;letter-spacing:3px}.brand span{color:var(--cyan)}.version{color:var(--muted);font-size:12px}
+h1{font-size:25px;margin:12px 0 6px}p{color:var(--muted);line-height:1.5;margin:6px 0 14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.panel{background:linear-gradient(145deg,#131e31,#0e1625);border:1px solid var(--line);border-radius:16px;padding:13px;min-width:0}
+.panel h2{font-size:14px;letter-spacing:1px;text-transform:uppercase;color:#b9c9dd;margin:0 0 11px}
+.screen{position:relative;background:#050912;border-radius:11px;overflow:hidden;aspect-ratio:4/3;display:grid;place-items:center}
+video{width:100%;height:100%;object-fit:cover}.placeholder{position:absolute;text-align:center;color:#8397b3;padding:18px;font-size:13px}
+canvas{width:100%;display:block}.wave{height:110px;background:#080e19;border-radius:10px}
+.status{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px;margin-top:10px}.dot{width:8px;height:8px;border-radius:50%;background:#687b94}.dot.live{background:#ff626d;box-shadow:0 0 12px #ff626d}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:13px}
+button{border:1px solid #38516d;background:#18263a;color:var(--white);padding:12px 14px;border-radius:11px;font-weight:650;font-size:14px}
+button.primary{background:linear-gradient(135deg,#1b9f9b,#176f86);border:0;color:white}button:disabled{opacity:.38}
+button:active{transform:scale(.98)}
+.full{grid-column:1/-1}
+.sim{height:205px;background:radial-gradient(ellipse at 50% 80%,#20334c,#080e19 70%);border-radius:11px;display:grid;place-items:center;overflow:hidden}
+#diceCanvas{width:100%;height:100%}
+.readout{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.metric{background:#0a1220;border:1px solid #1e3048;border-radius:10px;padding:10px}.metric b{display:block;font-size:20px;color:var(--cyan)}.metric small{color:var(--muted);font-size:11px}
+.note{border-left:3px solid var(--orange);padding:9px 11px;background:#211b16;border-radius:6px;color:#d9c7b2;font-size:12px;line-height:1.45;margin-top:12px}
+#log{font:12px/1.55 ui-monospace,monospace;color:#a8bed6;white-space:pre-wrap;min-height:44px}
+@media(max-width:650px){.grid{grid-template-columns:1fr}.full{grid-column:auto}.brand{font-size:20px}.sim{height:190px}}
+</style>
+</head>
+<body>
+<main>
+ <div class="top"><div class="brand">DICE<span>LAB</span></div><div class="version">PROTOTYPE 0.1 · LOCAL TEST</div></div>
+ <h1>Анализ броска кубика</h1>
+ <p>Записываем сцену и звук, изучаем сигнал, затем сравниваем прогноз с реальным результатом.</p>
+ <div class="grid">
+  <section class="panel">
+   <h2>01 / Камера</h2>
+   <div class="screen"><video id="video" autoplay muted playsinline></video><div class="placeholder" id="camPlaceholder">Камера ещё не запущена<br>Нажми «Подключить датчики»</div></div>
+   <div class="status"><i class="dot" id="camDot"></i><span id="camStatus">Камера не подключена</span></div>
+  </section>
+  <section class="panel">
+   <h2>02 / Звуковой сигнал</h2>
+   <canvas class="wave" id="wave" width="600" height="180"></canvas>
+   <div class="status"><i class="dot" id="micDot"></i><span id="micStatus">Микрофон не подключён</span></div>
+  </section>
+  <section class="panel full">
+   <h2>03 / 3D-визуализация</h2>
+   <div class="sim"><canvas id="diceCanvas" width="800" height="410"></canvas></div>
+   <div class="readout">
+    <div class="metric"><b id="peaks">—</b><small>Звуковые пики</small></div>
+    <div class="metric"><b id="duration">0.0 c</b><small>Длительность записи</small></div>
+    <div class="metric"><b id="guess">?</b><small>Прогноз ИИ</small></div>
+   </div>
+   <div class="note">3D-кубик пока служит визуализацией. Он не знает, какая грань находится под стаканом. Число будет определяться только после подключения и проверки реального метода анализа.</div>
+  </section>
+  <section class="panel full">
+   <h2>04 / Управление экспериментом</h2>
+   <div class="actions">
+    <button class="primary" id="connect">Подключить датчики</button>
+    <button id="record" disabled>Начать запись</button>
+    <button id="stop" disabled>Остановить</button>
+    <button id="snapshot" disabled>Снимок кадра</button>
+    <button id="download" disabled>Скачать запись</button>
+   </div>
+   <div class="status"><i class="dot" id="recDot"></i><span id="recStatus">Ожидание запуска</span></div>
+   <p id="log">Журнал: прототип готов. Разреши доступ к камере и микрофону.</p>
+  </section>
+ </div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let stream=null,recorder=null,chunks=[],audioCtx=null,analyser=null,source=null,raf=0,startAt=0,elapsedTimer=null,lastBlob=null,peakCount=0,recording=false,aboveThreshold=false;
+const wave=$('wave'),wctx=wave.getContext('2d');
+function log(s){$('log').textContent='Журнал: '+s}
+function drawWave(){
+ if(!analyser)return;
+ const data=new Uint8Array(analyser.fftSize);analyser.getByteTimeDomainData(data);
+ wctx.fillStyle='#080e19';wctx.fillRect(0,0,wave.width,wave.height);
+ wctx.strokeStyle='#62e6e0';wctx.lineWidth=2;wctx.beginPath();
+ for(let i=0;i<data.length;i++){let x=i/(data.length-1)*wave.width,y=data[i]/255*wave.height;i?wctx.lineTo(x,y):wctx.moveTo(x,y)}
+ if(recording){let energy=0;for(let i=0;i<data.length;i++)energy=Math.max(energy,Math.abs(data[i]-128));let high=energy>34;if(high&&!aboveThreshold){peakCount++;$('peaks').textContent=peakCount}aboveThreshold=high;}
+ wctx.stroke();raf=requestAnimationFrame(drawWave);
+}
+function idleWave(){wctx.fillStyle='#080e19';wctx.fillRect(0,0,wave.width,wave.height);wctx.strokeStyle='#263650';wctx.beginPath();wctx.moveTo(0,90);wctx.lineTo(600,90);wctx.stroke()}
+idleWave();
+$('connect').onclick=async()=>{
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  $('video').srcObject=stream;$('camPlaceholder').style.display='none';$('camDot').classList.add('live');$('micDot').classList.add('live');
+  $('camStatus').textContent='Камера подключена';$('micStatus').textContent='Микрофон подключён';
+  audioCtx=new (window.AudioContext||window.webkitAudioContext)();source=audioCtx.createMediaStreamSource(stream);analyser=audioCtx.createAnalyser();analyser.fftSize=2048;source.connect(analyser);drawWave();
+  $('record').disabled=false;$('snapshot').disabled=false;$('connect').disabled=true;log('камера и микрофон подключены. Поставь телефон неподвижно и подготовь стакан.');
+ }catch(e){log('не удалось подключить датчики: '+e.message+'. Проверь разрешения и открой страницу через HTTPS.')}
+};
+$('record').onclick=()=>{
+ if(!stream)return;
+ chunks=[];peakCount=0;aboveThreshold=false;$('peaks').textContent='0';
+ const mime=['video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+ try{recorder=new MediaRecorder(stream,mime?{mimeType:mime}:undefined)}catch(e){log('запись не поддерживается этим браузером');return}
+ recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+ recorder.onstop=()=>{
+  lastBlob=new Blob(chunks,{type:recorder.mimeType||'video/webm'});
+  $('download').disabled=false;log('запись сохранена в памяти браузера. Скачай файл для дальнейшего анализа.');
+ };
+ recorder.start(250);recording=true;startAt=performance.now();
+ $('record').disabled=true;$('stop').disabled=false;$('recDot').classList.add('live');$('recStatus').textContent='Идёт запись';
+ elapsedTimer=setInterval(()=>{$('duration').textContent=((performance.now()-startAt)/1000).toFixed(1)+' c'},100);
+ log('идёт запись видео и звука. Проведи один обычный бросок кубика под стаканом.');
+};
+$('stop').onclick=()=>{
+ if(recorder&&recorder.state!=='inactive')recorder.stop();
+ recording=false;clearInterval(elapsedTimer);$('record').disabled=false;$('stop').disabled=true;$('recDot').classList.remove('live');$('recStatus').textContent='Запись остановлена';
+ if(analyser){$('peaks').textContent=peakCount}
+};
+$('snapshot').onclick=()=>{
+ const v=$('video');if(!v.videoWidth){log('камера ещё не передала кадр');return}
+ const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);const a=document.createElement('a');a.href=c.toDataURL('image/jpeg',.9);a.download='dice-lab-frame.jpg';a.click();log('снимок кадра сохранён.');
+};
+$('download').onclick=()=>{if(!lastBlob)return;const a=document.createElement('a');const url=URL.createObjectURL(lastBlob);a.href=url;a.download='dice-lab-experiment.'+(lastBlob.type.includes('mp4')?'mp4':'webm');a.click();setTimeout(()=>URL.revokeObjectURL(url),5000)};
+/* Stylized rotating cube illustration; deliberately not a measurement of the hidden die. */
+const c=$('diceCanvas'),ctx=c.getContext('2d');let angle=0;
+function cube(){
+ ctx.clearRect(0,0,c.width,c.height);ctx.save();ctx.translate(400,210);ctx.rotate(Math.sin(angle)*.08);
+ const s=92,dx=72,dy=-42;
+ ctx.fillStyle='#243b57';ctx.beginPath();ctx.moveTo(-s,-s/2);ctx.lineTo(0,-s);ctx.lineTo(dx,-s+dy);ctx.lineTo(dx,-dy);ctx.lineTo(0,s/2);ctx.closePath();ctx.fill();ctx.strokeStyle='#78d9d4';ctx.lineWidth=3;ctx.stroke();
+ ctx.fillStyle='#d9e8f4';ctx.beginPath();ctx.moveTo(-s,-s/2);ctx.lineTo(0,-s);ctx.lineTo(0,s/2);ctx.lineTo(-s,s);ctx.closePath();ctx.fill();ctx.stroke();
+ ctx.fillStyle='#385574';ctx.beginPath();ctx.moveTo(0,-s);ctx.lineTo(dx,-s+dy);ctx.lineTo(dx,-dy);ctx.lineTo(0,s/2);ctx.closePath();ctx.fill();ctx.stroke();
+ function pip(x,y){ctx.fillStyle='#0c2434';ctx.beginPath();ctx.arc(x,y,9,0,Math.PI*2);ctx.fill()}
+ for(const [x,y] of [[-67,-35],[-33,-18],[-67,5],[-33,22],[-67,45]])pip(x,y);
+ for(const [x,y] of [[25,-72],[55,-57],[25,-22],[55,-7]])pip(x,y);
+ ctx.restore();angle+=.012;requestAnimationFrame(cube)
+}cube();
+</script>
+</body></html>
